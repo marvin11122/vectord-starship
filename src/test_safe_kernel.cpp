@@ -14,7 +14,7 @@ static int failures = 0;
 
 static void check(bool condition, const char* label) {
     if (!condition) {
-        std::fprintf(stderr, "SAFE_KERNEL FAIL: %s\\n", label);
+        std::fprintf(stderr, "SAFE_KERNEL FAIL: %s\n", label);
         ++failures;
     }
 }
@@ -137,9 +137,9 @@ int main() {
     }
 
     if (failures != 0) {
-        std::fprintf(stderr, "SAFE_KERNEL FAIL: %d failed checks\\n", failures);
+        std::fprintf(stderr, "SAFE_KERNEL FAIL: %d failed checks\n", failures);
         return EXIT_FAILURE;
     }
-    std::printf("SAFE_KERNEL PASS: all rejection, atomicity, and boundary checks passed\\n");
+    std::printf("SAFE_KERNEL PASS: all rejection, atomicity, and boundary checks passed\n");
     return EXIT_SUCCESS;
 }

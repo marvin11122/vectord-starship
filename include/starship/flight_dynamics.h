@@ -34,7 +34,8 @@ struct CatchReport {
 
 extern "C" {
     __attribute__((visibility("default")))
-    void propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
+    // Returns false without modifying state when any argument/state is invalid.
+    bool propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
 }
 
 // The current assembly-backed step is semi-implicit (symplectic) Euler, not Velocity Verlet.

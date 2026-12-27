@@ -8,9 +8,9 @@ The NASM step is scalar SSE2 semi-implicit Euler with a J2 perturbation. The pre
 
 The orbit-reference test adds a separate RK4 integrator with a 1 ms reference step. It checks that halving the NASM integration step from 0.2 s to 0.1 s approximately halves position and velocity error over 60 s, as expected for a first-order global method. This is a convergence check, not a proof of long-term orbital accuracy or a high-fidelity ephemeris.
 
-make test-compat checks NASM/C++ one-step-method agreement. make test-orbit-reference checks convergence against the independent RK4 reference. make test runs these and the scheduler tests.
+make test-compat checks NASM/C++ one-step-method agreement. make test-orbit-reference checks convergence against the independent RK4 reference. make test-safe-kernel checks the safe-wrapper contract, make test-canary checks memory boundaries, and make test-orbit-cases exercises several orbit regimes and long-duration behavior. The complete CPU/assembly suite is make test, compiled with -Wall -Wextra -Werror. CUDA remains a separate hardware-dependent target.
 
-The propagation wrapper rejects non-finite state values and invalid parameters. FlightDynamics::propagate rejects non-positive/non-finite step sizes and invalid total durations instead of risking a non-terminating loop.
+The propagation wrapper rejects misaligned/null pointers, non-finite state values, invalid parameters, singular radii, and unsafe intermediate magnitudes. It executes the assembly step against an aligned candidate state and commits only if every output component remains finite; rejection leaves the caller's state unchanged. The safe-kernel regression suite covers invalid inputs, no-mutation behavior, and an overflowing finite time step. FlightDynamics::propagate rejects non-positive/non-finite step sizes, invalid total durations, steps below its conservative epsilon-scaled threshold, non-advancing time, and safe-kernel rejection instead of silently continuing.
 
 ## CUDA debris screening
 

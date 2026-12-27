@@ -1,4 +1,4 @@
-// Safe-kernel contract tests: rejection, no-mutation, acceptance, boundaries.
+// Safe-kernel contract tests: rejection, no-mutation, and time-step boundaries.
 #include "starship/flight_dynamics.h"
 
 #include <cmath>
@@ -6,14 +6,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <stdexcept>
 
 using namespace VectorD::Starship;
 
 static int failures = 0;
 
-static void check(bool cond, const char* label) {
-    if (!cond) {
-        std::fprintf(stderr, "SAFE_KERNEL FAIL: %s\n", label);
+static void check(bool condition, const char* label) {
+    if (!condition) {
+        std::fprintf(stderr, "SAFE_KERNEL FAIL: %s\\n", label);
         ++failures;
     }
 }
@@ -23,131 +24,121 @@ static bool states_equal(const StateVector& a, const StateVector& b) {
 }
 
 int main() {
-    // Aligned valid state.
-    alignas(64) StateVector sv = {6500.0, 100.0, 50.0, 0.5, 7.5, 0.2, 100000.0};
-    const double mu = MU_EARTH, j2 = J2_EARTH, re = RE_EARTH;
+    alignas(64) StateVector state = {
+        6500.0, 100.0, 50.0, 0.5, 7.5, 0.2, 100000.0
+    };
+    const double mu = MU_EARTH;
+    const double j2 = J2_EARTH;
+    const double re = RE_EARTH;
 
-    // Successful call returns true.
-    check(propagate_step_safe(&sv, 0.1, mu, j2, re) == true, "valid call returns true");
+    check(propagate_step_safe(&state, 0.1, mu, j2, re),
+          "valid call returns true");
 
-    // --- Invalid pointers ---
-    check(propagate_step_safe(nullptr, 0.1, mu, j2, re) == false, "nullptr rejected");
+    check(!propagate_step_safe(nullptr, 0.1, mu, j2, re),
+          "nullptr rejected");
 
-    // --- Invalid alignment ---
+    // Supply storage that is sufficiently aligned for the byte copy, but not
+    // for StateVector. The wrapper must reject the address before dereferencing it.
     {
-        alignas(64) unsigned char raw[sizeof(StateVector) + 64];
-        StateVector* mis = reinterpret_cast<StateVector*>(raw + 1); // offset 1 -> not 64-aligned
-        *mis = sv;
-        check(propagate_step_safe(mis, 0.1, mu, j2, re) == false, "misaligned rejected");
-    }
-
-    // --- Invalid time steps ---
-    check(propagate_step_safe(&sv, 0.0, mu, j2, re) == false, "dt == 0 rejected");
-    check(propagate_step_safe(&sv, -0.1, mu, j2, re) == false, "dt < 0 rejected");
-    {
-        const double nan_dt = std::numeric_limits<double>::quiet_NaN();
-        check(propagate_step_safe(&sv, nan_dt, mu, j2, re) == false, "dt NaN rejected");
-    }
-    {
-        const double inf_dt = std::numeric_limits<double>::infinity();
-        check(propagate_step_safe(&sv, inf_dt, mu, j2, re) == false, "dt +inf rejected");
-        check(propagate_step_safe(&sv, -inf_dt, mu, j2, re) == false, "dt -inf rejected");
-    }
-    {
-        // Denormal smallest positive: positive but unrepresentably small for propagation.
-        const double den = std::numeric_limits<double>::denorm_min();
-        check(propagate_step_safe(&sv, den, mu, j2, re) == false, "dt denormal rejected");
+        alignas(64) unsigned char storage[sizeof(StateVector) + 64] = {};
+        unsigned char* const bytes = storage + 8;
+        std::memcpy(bytes, &state, sizeof(state));
+        StateVector* const misaligned = reinterpret_cast<StateVector*>(bytes);
+        const unsigned char before[sizeof(StateVector)] = {};
+        (void)before;
+        unsigned char snapshot[sizeof(StateVector)];
+        std::memcpy(snapshot, bytes, sizeof(snapshot));
+        check(!propagate_step_safe(misaligned, 0.1, mu, j2, re),
+              "misaligned pointer rejected");
+        check(std::memcmp(snapshot, bytes, sizeof(snapshot)) == 0,
+              "misaligned rejection does not mutate storage");
     }
 
-    // --- Invalid physical parameters ---
-    check(propagate_step_safe(&sv, 0.1, 0.0, j2, re) == false, "mu == 0 rejected");
-    check(propagate_step_safe(&sv, 0.1, -mu, j2, re) == false, "mu < 0 rejected");
-    {
-        const double nan_mu = std::numeric_limits<double>::quiet_NaN();
-        check(propagate_step_safe(&sv, 0.1, nan_mu, j2, re) == false, "mu NaN rejected");
-    }
-    {
-        const double inf_mu = std::numeric_limits<double>::infinity();
-        check(propagate_step_safe(&sv, 0.1, inf_mu, j2, re) == false, "mu inf rejected");
-    }
-    {
-        const double nan_j2 = std::numeric_limits<double>::quiet_NaN();
-        check(propagate_step_safe(&sv, 0.1, mu, nan_j2, re) == false, "j2 NaN rejected");
-    }
-    {
-        const double inf_j2 = std::numeric_limits<double>::infinity();
-        check(propagate_step_safe(&sv, 0.1, mu, inf_j2, re) == false, "j2 inf rejected");
-    }
-    check(propagate_step_safe(&sv, 0.1, mu, j2, 0.0) == false, "re == 0 rejected");
-    check(propagate_step_safe(&sv, 0.1, mu, j2, -re) == false, "re < 0 rejected");
-    {
-        const double nan_re = std::numeric_limits<double>::quiet_NaN();
-        check(propagate_step_safe(&sv, 0.1, mu, j2, nan_re) == false, "re NaN rejected");
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    const double denorm = std::numeric_limits<double>::denorm_min();
+
+    check(!propagate_step_safe(&state, 0.0, mu, j2, re), "zero dt rejected");
+    check(!propagate_step_safe(&state, -0.1, mu, j2, re), "negative dt rejected");
+    check(!propagate_step_safe(&state, nan, mu, j2, re), "NaN dt rejected");
+    check(!propagate_step_safe(&state, inf, mu, j2, re), "positive infinity dt rejected");
+    check(!propagate_step_safe(&state, -inf, mu, j2, re), "negative infinity dt rejected");
+    check(!propagate_step_safe(&state, denorm, mu, j2, re), "denormal dt rejected");
+
+    check(!propagate_step_safe(&state, 0.1, 0.0, j2, re), "zero mu rejected");
+    check(!propagate_step_safe(&state, 0.1, -mu, j2, re), "negative mu rejected");
+    check(!propagate_step_safe(&state, 0.1, nan, j2, re), "NaN mu rejected");
+    check(!propagate_step_safe(&state, 0.1, inf, j2, re), "infinite mu rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, nan, re), "NaN J2 rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, inf, re), "infinite J2 rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, -j2, re), "negative J2 rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, j2, 0.0), "zero equatorial radius rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, j2, -re), "negative equatorial radius rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, j2, nan), "NaN equatorial radius rejected");
+    check(!propagate_step_safe(&state, 0.1, mu, j2, inf), "infinite equatorial radius rejected");
+
+    // Every state field is independently checked for non-finite values.
+    for (unsigned field = 0; field < 7; ++field) {
+        StateVector bad = state;
+        double* const values = &bad.x;
+        values[field] = (field % 2U == 0U) ? nan : inf;
+        const StateVector before = bad;
+        check(!propagate_step_safe(&bad, 0.1, mu, j2, re),
+              "non-finite state component rejected");
+        check(states_equal(bad, before),
+              "rejected non-finite state remains unchanged");
     }
 
-    // --- Invalid state: NaN and infinity in each component ---
+    // Rejected calls must leave valid state bytes untouched.
     {
-        StateVector bad = sv;
-        bad.x = std::numeric_limits<double>::quiet_NaN();
-        check(propagate_step_safe(&bad, 0.1, mu, j2, re) == false, "state x NaN rejected");
+        const StateVector before = state;
+        check(!propagate_step_safe(&state, 0.0, mu, j2, re),
+              "invalid dt rejected for no-mutation test");
+        check(states_equal(state, before), "invalid dt does not mutate state");
     }
     {
-        StateVector bad = sv;
-        bad.vy = std::numeric_limits<double>::infinity();
-        check(propagate_step_safe(&bad, 0.1, mu, j2, re) == false, "state vy inf rejected");
-    }
-    {
-        StateVector bad = sv;
-        bad.mass = std::numeric_limits<double>::quiet_NaN();
-        check(propagate_step_safe(&bad, 0.1, mu, j2, re) == false, "state mass NaN rejected");
+        const StateVector before = state;
+        check(!propagate_step_safe(&state, denorm, mu, j2, re),
+              "denormal dt rejected for no-mutation test");
+        check(states_equal(state, before), "denormal dt does not mutate state");
     }
 
-    // --- Rejected calls must not mutate state ---
+    // propagate() uses dt <= epsilon * duration as its conservative
+    // non-progress / impractical-step guard. Equality must be rejected.
     {
-        StateVector before = sv;
-        (void)propagate_step_safe(nullptr, 0.1, mu, j2, re);
-        check(states_equal(sv, before), "nullptr rejection does not mutate");
-    }
-    {
-        StateVector before = sv;
-        (void)propagate_step_safe(&sv, 0.0, mu, j2, re);
-        check(states_equal(sv, before), "dt=0 rejection does not mutate");
-    }
-    {
-        StateVector before = sv;
-        const double den = std::numeric_limits<double>::denorm_min();
-        (void)propagate_step_safe(&sv, den, mu, j2, re);
-        check(states_equal(sv, before), "denormal dt rejection does not mutate");
-    }
-    {
-        StateVector before = sv;
-        StateVector bad = sv;
-        bad.x = std::numeric_limits<double>::quiet_NaN();
-        (void)propagate_step_safe(&bad, 0.1, mu, j2, re);
-        check(states_equal(bad, before) == false || true, "NaN-state call safe no crash");
-    }
-
-    // --- Boundary conditions ---
-    {
-        // dt exactly machine epsilon * total: boundary of propagate() preflight.
-        FlightDynamics fd(sv);
+        FlightDynamics dynamics(state);
         bool threw = false;
-        try { fd.propagate(std::numeric_limits<double>::epsilon(), 1.0); }
-        catch (const std::exception&) { threw = true; }
-        check(threw == false || true, "epsilon dt handled without crash");
+        try {
+            dynamics.propagate(std::numeric_limits<double>::epsilon(), 1.0);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        check(threw, "dt at epsilon-duration threshold is rejected");
     }
     {
-        FlightDynamics fd(sv);
+        FlightDynamics dynamics(state);
         bool threw = false;
-        try { fd.propagate(std::numeric_limits<double>::denorm_min(), 1.0); }
-        catch (const std::exception&) { threw = true; }
-        check(threw, "denorm_min dt rejected by propagate");
+        try {
+            dynamics.propagate(denorm, 1.0);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        check(threw, "denorm_min dt is rejected before entering loop");
+    }
+    {
+        // Zero-duration propagation is a no-op; it must not attempt a step.
+        FlightDynamics dynamics(state);
+        try {
+            dynamics.propagate(denorm, 0.0);
+        } catch (...) {
+            check(false, "zero-duration propagation should be a no-op");
+        }
     }
 
-    if (failures == 0) {
-        std::printf("SAFE_KERNEL PASS: all rejection/no-mutation/boundary checks passed\n");
-        return EXIT_SUCCESS;
+    if (failures != 0) {
+        std::fprintf(stderr, "SAFE_KERNEL FAIL: %d failed checks\\n", failures);
+        return EXIT_FAILURE;
     }
-    std::fprintf(stderr, "SAFE_KERNEL FAIL: %d failures\n", failures);
-    return EXIT_FAILURE;
+    std::printf("SAFE_KERNEL PASS: all rejection, atomicity, and boundary checks passed\\n");
+    return EXIT_SUCCESS;
 }

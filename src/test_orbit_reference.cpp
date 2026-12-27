@@ -27,7 +27,12 @@ static Vec6 integrate_rk4(Vec6 s,double h,unsigned steps) {
     for(unsigned i=0;i<steps;++i) s=rk4_step(s,h); return s;
 }
 static StateVector integrate_asm(StateVector s,double h,unsigned steps) {
-    for(unsigned i=0;i<steps;++i) propagate_step_safe(&s,h,MU_EARTH,J2_EARTH,RE_EARTH);
+    for(unsigned i=0;i<steps;++i) {
+        if (!propagate_step_safe(&s,h,MU_EARTH,J2_EARTH,RE_EARTH)) {
+            std::fprintf(stderr, "ORBIT_REFERENCE FAIL: safe kernel rejected valid state\\n");
+            std::exit(EXIT_FAILURE);
+        }
+    }
     return s;
 }
 static double position_error(const StateVector&a,const Vec6&b) {

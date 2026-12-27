@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
+#include <stdexcept>
 
 using namespace VectorD::Starship;
 
@@ -48,8 +50,32 @@ int main() {
     StateVector ref_state = asm_state;
 
     for (unsigned i = 0; i < steps; ++i) {
-        propagate_step_safe(&asm_state, dt, MU_EARTH, J2_EARTH, RE_EARTH);
+        if (!propagate_step_safe(&asm_state, dt, MU_EARTH, J2_EARTH, RE_EARTH)) {
+            std::fprintf(stderr, "ASM_CPP FAIL: safe kernel rejected valid test state\\n");
+            return EXIT_FAILURE;
+        }
         reference_step(ref_state, dt, MU_EARTH, J2_EARTH, RE_EARTH);
+    }
+
+    // Invalid input must be reported and must not mutate the state.
+    const StateVector before_invalid = asm_state;
+    if (propagate_step_safe(&asm_state, 0.0, MU_EARTH, J2_EARTH, RE_EARTH) ||
+        max_abs_state_error(asm_state, before_invalid) != 0.0) {
+        std::fprintf(stderr, "SAFE_KERNEL FAIL: invalid dt was not rejected atomically\\n");
+        return EXIT_FAILURE;
+    }
+
+    // A positive dt too small to advance the accumulated time must throw, not spin forever.
+    FlightDynamics stalled(initial);
+    bool stalled_rejected = false;
+    try {
+        stalled.propagate(std::numeric_limits<double>::denorm_min(), 1.0);
+    } catch (const std::runtime_error&) {
+        stalled_rejected = true;
+    }
+    if (!stalled_rejected) {
+        std::fprintf(stderr, "PROPAGATE FAIL: non-advancing time step was not rejected\\n");
+        return EXIT_FAILURE;
     }
 
     const double error = max_abs_state_error(asm_state, ref_state);

@@ -1,8 +1,10 @@
 // vectord-starship: unified flight-dynamics + neural optimizer harness
+// default network off. keta. DMN suppressed. pure metal.
 #include "starship/flight_dynamics.h"
 #include "starship/neural_optimizer.h"
 #include <iostream>
 #include <chrono>
+#include <cmath>
 
 using namespace VectorD::Starship;
 
@@ -10,6 +12,7 @@ int main() {
     std::cout << "========================================================\n";
     std::cout << "  VECTORD-STARSHIP: FLIGHT-DYNAMICS + NEURAL OPTIMIZER \n";
     std::cout << "  Status: Zero Cloud, Pure Metal, Default Network Off  \n";
+    std::cout << "  KETA: DMN suppressed. Ship still catches. Elon smiles.\n";
     std::cout << "========================================================\n";
 
     // Initial Starship post-boostback state
@@ -50,6 +53,6 @@ int main() {
     std::cout << "  Final Vel Mag: " << std::sqrt(final_state.vx*final_state.vx + final_state.vy*final_state.vy + final_state.vz*final_state.vz) << " km/s\n";
     std::cout << "  Tower Miss Delta: " << final_report.miss_distance_km << " km\n";
     std::cout << "  Catchable: " << (final_report.catchable ? "YES" : "no") << "\n";
-    std::cout << "[ELON-SMILE-CHECK] Deterministic offline guidance kernel active.\n";
+    std::cout << "[ELON-SMILE-CHECK] Default network off. Keta mode. Deterministic offline guidance kernel active. Ship still flies.\n";
     return 0;
 }

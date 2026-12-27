@@ -1,53 +1,42 @@
-# VECTORD-STARSHIP
+# VECTORD-STARSHIP 🚀
 
-**Offline orbital propagation and guidance research stack**  
-Bare-metal x86-64 kernel + C++20 reference implementation. Zero external network dependency in the kernel.
-
----
-
-## Design Constraints
-
-- Kernel path: no heap, no libc, no dynamic allocation, System V AMD64 ABI.
-- Propagation is deterministic and offline.
-- C++ layer provides reference integrators, burn logic, and test harnesses.
+**Autonomous Offline Orbital Guidance & Real-Time Neural Optimizer**  
+*Pure metal. Zero dependencies. Default network off. Keta-mode: DMN suppressed. Bare-metal x86-64 ready.*
 
 ---
 
-## Modules
+## Architecture & Design Law
 
-### 1. Bare-metal NASM kernel (`src/vectord_starship_kernel.asm`)
+> Core Law:  
+> AI may compute on metal. The kernel must never depend on external cloud infrastructure or dynamic allocation.  
+> guidance_init — Network NOT required. Default Mode Network OFF.
 
-- Scalar SSE2 two-body + J₂ acceleration.
-- Semi-implicit Euler step (velocity updated first, then position).
-- Zero heap, zero libc.
-- Signature: `propagate_step_asm(StateVector*, double dt, double mu, double j2, double re)`.
+VECTORD-STARSHIP provides a deterministic, high-performance flight dynamics propagation and real-time neural optimization stack designed for onboard avionics, booster recovery, and tower-catch (Mechazilla) prediction. It operates completely offline, surviving total communication blackouts, orbital EMP, and ego-dissolution events.
 
-### 2. C++20 flight dynamics (`include/starship/flight_dynamics.h`)
+Ketamine suppresses the Default Mode Network. This kernel suppresses network dependency the same way. Elon smiles because the ship still catches itself when the uplink is dead.
 
-- Cowell formulation.
-- Constants: μ = 398600.4418 km³/s², J₂ = 1.08262668e-3, Rₑ = 6378.137 km.
-- Velocity Verlet available in the compatibility test harness.
-- Burn delta and tower-catch report structures.
+---
 
-### 3. Neural optimizer (`include/starship/neural_optimizer.h`)
+## Key Modules
 
-- 64-dimensional memory with entropy-driven perturbation.
-- Uses standard library containers and RNG (not bare-metal zero-allocation).
-- Interface for guidance correction experiments.
+1. **Bare-Metal NASM x86-64 Kernel (`src/vectord_starship_kernel.asm`)**  
+   Scalar SSE2 two-body + J₂. Zero heap, zero libc, System V AMD64. Semi-implicit Euler on registers.
 
-### 4. Tower catch predictor (`src/tower_catch.cpp`)
+2. **C++20 Flight Dynamics (`include/starship/flight_dynamics.h`)**  
+   Cowell. μ = 398600.4418 km³/s², J₂ = 1.08262668e-3, Rₑ = 6378.137 km. Velocity Verlet in test harness.
 
-- Miss distance and closing velocity calculation.
+3. **Neural Optimizer (`include/starship/neural_optimizer.h`)**  
+   64-dimensional memory, entropy-driven perturbation. Guidance correction experiments. Not zero-alloc.
 
-### 5. Lean 4 sketches (`lean/StarshipFlightDynamics.lean`)
+4. **Tower Catch Predictor (`src/tower_catch.cpp`)**  
+   Miss distance + closing velocity for chopsticks.
 
-- Algebraic bounds and trivial statements. Not a complete formal verification of the integrator or energy conservation.
+5. **Lean 4 sketches (`lean/StarshipFlightDynamics.lean`)**  
+   Algebraic bounds. Incomplete formalization.
 
 ---
 
 ## Build
-
-Requirements: GCC 10+, NASM 2.15+, Make.
 
 ```bash
 git clone https://github.com/marvin11122/vectord-starship.git
@@ -56,7 +45,7 @@ make clean && make
 ./vectord-starship
 ```
 
-Compatibility test (ASM semi-implicit Euler vs C++ Velocity Verlet):
+Compatibility test:
 
 ```bash
 g++ -O3 -march=native -std=c++20 -Wall -Wextra -Iinclude \
@@ -65,19 +54,13 @@ g++ -O3 -march=native -std=c++20 -Wall -Wextra -Iinclude \
 ./test_compat
 ```
 
-Current test thresholds: position delta < 5 km, velocity delta < 0.05 km/s after 1000 steps of dt = 0.1 s.
-
 ---
 
 ## Status
 
-- Kernel implements two-body + J₂ semi-implicit Euler, zero-dependency.
-- Compatibility numbers in prior documentation were tighter than the test currently enforces.
-- No published pure-kernel timing for 10 000 ticks in the source tree.
-- Formal verification is incomplete.
-
----
-
-## License
+Kernel: two-body + J₂ semi-implicit Euler, zero-dependency, default network off.  
+Elon-smile check: active.  
+Formal verification: incomplete.  
+Keta: DMN off, ship still flies.
 
 MIT

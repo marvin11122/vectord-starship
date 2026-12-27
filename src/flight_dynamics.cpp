@@ -25,8 +25,12 @@ extern "C" {
     __attribute__((visibility("default")))
     bool propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re) {
         if (!state || reinterpret_cast<uintptr_t>(state) % 64U != 0U) return false;
-        if (!std::isfinite(dt) || dt <= 0.0 || !std::isfinite(mu) || mu <= 0.0 ||
-            !std::isfinite(j2) || !std::isfinite(re) || re <= 0.0) return false;
+        // dt must be a positive normal number: zero, negative, NaN, inf, and denormals
+        // (positive but unrepresentably small) are rejected.
+        if (!std::isnormal(dt) || dt <= 0.0) return false;
+        if (!std::isnormal(mu) || mu <= 0.0) return false;
+        if (!std::isfinite(j2) || j2 < 0.0) return false;
+        if (!std::isnormal(re) || re <= 0.0) return false;
         if (!std::isfinite(state->x) || !std::isfinite(state->y) || !std::isfinite(state->z) ||
             !std::isfinite(state->vx) || !std::isfinite(state->vy) || !std::isfinite(state->vz) ||
             !std::isfinite(state->mass)) return false;

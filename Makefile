@@ -33,12 +33,16 @@ build/test_orbit_reference: src/test_orbit_reference.cpp src/flight_dynamics.cpp
 	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_orbit_reference.cpp build/test_kernel.o -o $@
 test-orbit-reference: build/test_orbit_reference
 	./build/test_orbit_reference
+build/test_safe_kernel: src/test_safe_kernel.cpp src/flight_dynamics.cpp build/test_kernel.o
+	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_safe_kernel.cpp build/test_kernel.o -o $@
+test-safe-kernel: build/test_safe_kernel
+	./build/test_safe_kernel
 build/test_debris: src/test_debris.cu src/debris_conjunction.cu
 	@mkdir -p build
 	$(NVCC) -std=c++14 -O2 -arch=sm_61 src/test_debris.cu src/debris_conjunction.cu -o $@
 test-debris: build/test_debris
 	./build/test_debris
-test: test-supply test-compat test-orbit-reference
+test: test-supply test-compat test-orbit-reference test-safe-kernel
 clean:
 	rm -rf build $(TARGET)
 .PHONY: all clean test test-supply test-compat test-orbit-reference test-debris

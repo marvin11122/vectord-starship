@@ -1,71 +1,65 @@
-// ASM kernel vs pure C++ Velocity Verlet compatibility test
+// NASM SSE2 kernel vs independent scalar C++ semi-implicit Euler reference.
 #include "starship/flight_dynamics.h"
-#include <iostream>
+
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 using namespace VectorD::Starship;
 
-static void cpp_verlet(StateVector& s, double dt, double mu, double j2, double re) {
-    double r2 = s.x*s.x + s.y*s.y + s.z*s.z;
-    double r = std::sqrt(r2);
-    double r3 = r2 * r;
-    double r5 = r3 * r2;
-    double factor = -mu / r3;
-    double z2 = s.z * s.z;
-    double j2factor = -1.5 * j2 * mu * re * re / r5;
-    double term = 1.0 - 5.0 * z2 / r2;
-    
-    double ax0 = factor * s.x + j2factor * s.x * term;
-    double ay0 = factor * s.y + j2factor * s.y * term;
-    double az0 = factor * s.z + j2factor * s.z * (3.0 - 5.0 * z2 / r2);
-    
-    s.vx += ax0 * dt * 0.5;
-    s.vy += ay0 * dt * 0.5;
-    s.vz += az0 * dt * 0.5;
-    
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
-    s.z += s.vz * dt;
-    
-    r2 = s.x*s.x + s.y*s.y + s.z*s.z;
-    r = std::sqrt(r2);
-    r3 = r2 * r;
-    r5 = r3 * r2;
-    factor = -mu / r3;
-    z2 = s.z * s.z;
-    j2factor = -1.5 * j2 * mu * re * re / r5;
-    term = 1.0 - 5.0 * z2 / r2;
-    
-    double ax1 = factor * s.x + j2factor * s.x * term;
-    double ay1 = factor * s.y + j2factor * s.y * term;
-    double az1 = factor * s.z + j2factor * s.z * (3.0 - 5.0 * z2 / r2);
-    
-    s.vx += ax1 * dt * 0.5;
-    s.vy += ay1 * dt * 0.5;
-    s.vz += az1 * dt * 0.5;
+static void reference_step(StateVector& s, double dt, double mu, double j2, double re) {
+    const double r2 = s.x*s.x + s.y*s.y + s.z*s.z;
+    const double r = std::sqrt(r2);
+    const double r3 = r2*r;
+    const double r5 = r3*r2;
+    const double base = -mu/r3;
+    const double z2_r2 = (s.z*s.z)/r2;
+    const double j2_factor = -1.5*j2*mu*re*re/r5;
+    const double xy_term = 1.0 - 5.0*z2_r2;
+
+    const double ax = base*s.x + j2_factor*s.x*xy_term;
+    const double ay = base*s.y + j2_factor*s.y*xy_term;
+    const double az = base*s.z + j2_factor*s.z*(3.0 - 5.0*z2_r2);
+
+    s.vx += ax*dt;
+    s.vy += ay*dt;
+    s.vz += az*dt;
+    s.x += s.vx*dt;
+    s.y += s.vy*dt;
+    s.z += s.vz*dt;
+}
+
+static double max_abs_state_error(const StateVector& a, const StateVector& b) {
+    const double d[] = {
+        std::fabs(a.x-b.x), std::fabs(a.y-b.y), std::fabs(a.z-b.z),
+        std::fabs(a.vx-b.vx), std::fabs(a.vy-b.vy), std::fabs(a.vz-b.vz)
+    };
+    double out = 0.0;
+    for (double v : d) if (v > out) out = v;
+    return out;
 }
 
 int main() {
-    StateVector s_asm = {6500.0, 100.0, 50.0, 0.5, 7.5, 0.2, 100000.0};
-    StateVector s_cpp = s_asm;
-    
-    for (int i = 0; i < 1000; ++i) {
-        propagate_step_safe(&s_asm, 0.1, MU_EARTH, J2_EARTH, RE_EARTH);
-        cpp_verlet(s_cpp, 0.1, MU_EARTH, J2_EARTH, RE_EARTH);
+    constexpr double dt = 0.1;
+    constexpr unsigned steps = 1000U;
+    constexpr double tolerance = 2.0e-8;
+
+    StateVector asm_state = {6500.0, 100.0, 50.0, 0.5, 7.5, 0.2, 100000.0};
+    StateVector ref_state = asm_state;
+
+    for (unsigned i = 0; i < steps; ++i) {
+        propagate_step_safe(&asm_state, dt, MU_EARTH, J2_EARTH, RE_EARTH);
+        reference_step(ref_state, dt, MU_EARTH, J2_EARTH, RE_EARTH);
     }
-    
-    double dx = s_asm.x - s_cpp.x;
-    double dy = s_asm.y - s_cpp.y;
-    double dz = s_asm.z - s_cpp.z;
-    double dist = std::sqrt(dx*dx + dy*dy + dz*dz);
-    
-    double dvx = s_asm.vx - s_cpp.vx;
-    double dvy = s_asm.vy - s_cpp.vy;
-    double dvz = s_asm.vz - s_cpp.vz;
-    double dvel = std::sqrt(dvx*dvx + dvy*dvy + dvz*dvz);
-    
-    std::cout << "[ASM vs Verlet] position delta: " << dist << " km\n";
-    std::cout << "[ASM vs Verlet] velocity delta: " << dvel << " km/s\n";
-    std::cout << (dist < 5.0 && dvel < 0.05 ? "[COMPAT] PASS" : "[COMPAT] FAIL") << "\n";
-    return (dist < 5.0 && dvel < 0.05) ? 0 : 1;
+
+    const double error = max_abs_state_error(asm_state, ref_state);
+    if (!std::isfinite(error) || error > tolerance) {
+        std::fprintf(stderr, "ASM_CPP FAIL: max_abs_state_error=%.17g tolerance=%.3g\n",
+                     error, tolerance);
+        return EXIT_FAILURE;
+    }
+
+    std::printf("ASM_CPP PASS: %u steps, dt=%.3f s, max_abs_state_error=%.3g\n",
+                steps, dt, error);
+    return EXIT_SUCCESS;
 }

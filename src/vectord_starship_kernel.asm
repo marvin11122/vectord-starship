@@ -20,6 +20,18 @@ section .text
     global propagate_step_asm_internal
 
 propagate_step_asm_internal:
+    ; Preserve callee-saved XMM6..XMM15 (System V AMD64).
+    sub     rsp, 80
+    movsd   [rsp + 0],  xmm6
+    movsd   [rsp + 8],  xmm7
+    movsd   [rsp + 16], xmm8
+    movsd   [rsp + 24], xmm9
+    movsd   [rsp + 32], xmm10
+    movsd   [rsp + 40], xmm11
+    movsd   [rsp + 48], xmm12
+    movsd   [rsp + 56], xmm13
+    movsd   [rsp + 64], xmm14
+    movsd   [rsp + 72], xmm15
     ; Preserve input position in xmm4..xmm6.
     movsd   xmm4, [rdi + 0]
     movsd   xmm5, [rdi + 8]
@@ -118,4 +130,16 @@ propagate_step_asm_internal:
     movsd   [rdi + 16], xmm6
 
 .done:
+    ; Restore callee-saved XMM6..XMM15.
+    movsd   xmm15, [rsp + 72]
+    movsd   xmm14, [rsp + 64]
+    movsd   xmm13, [rsp + 56]
+    movsd   xmm12, [rsp + 48]
+    movsd   xmm11, [rsp + 40]
+    movsd   xmm10, [rsp + 32]
+    movsd   xmm9,  [rsp + 24]
+    movsd   xmm8,  [rsp + 16]
+    movsd   xmm7,  [rsp + 8]
+    movsd   xmm6,  [rsp + 0]
+    add     rsp, 80
     ret

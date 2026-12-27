@@ -66,7 +66,8 @@ int main() {
     }
 
     // A positive dt too small to advance the accumulated time must throw, not spin forever.
-    FlightDynamics stalled(initial);
+    const StateVector stalled_initial = {6500.0, 100.0, 50.0, 0.5, 7.5, 0.2, 100000.0};
+    FlightDynamics stalled(stalled_initial);
     bool stalled_rejected = false;
     try {
         stalled.propagate(std::numeric_limits<double>::denorm_min(), 1.0);

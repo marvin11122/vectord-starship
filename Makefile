@@ -1,5 +1,6 @@
 # vectord-starship Makefile
 CXX ?= g++
+NVCC ?= nvcc
 NASM := nasm
 CXXFLAGS = -O3 -march=native -std=c++20 -fPIC -fvisibility=hidden -Wl,-Bsymbolic -Wl,-z,now -Wl,-z,relro -Wall -Wextra -Iinclude
 ASMFLAGS = -f elf64
@@ -21,7 +22,23 @@ build/vectord_starship_kernel.o: src/vectord_starship_kernel.asm
 $(TARGET): $(OBJ)
 	$(CXX) $(CXXFLAGS) $(OBJ) -o $(TARGET)
 
+build/test_supply: src/test_supply.cpp src/supply_chain_sched.cpp
+	@mkdir -p build
+	$(CXX) -std=c++20 -O2 -Wall -Wextra -Werror src/test_supply.cpp -o $@
+
+test-supply: build/test_supply
+	./build/test_supply
+
+build/test_debris: src/test_debris.cu src/debris_conjunction.cu
+	@mkdir -p build
+	$(NVCC) -std=c++14 -O2 -arch=sm_61 src/test_debris.cu src/debris_conjunction.cu -o $@
+
+test-debris: build/test_debris
+	./build/test_debris
+
+test: test-supply
+
 clean:
 	rm -rf build $(TARGET)
 
-.PHONY: all clean
+.PHONY: all clean test test-supply test-debris

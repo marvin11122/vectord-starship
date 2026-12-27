@@ -35,6 +35,10 @@ struct CatchReport {
     bool catchable;
 };
 
+extern "C" {
+    void propagate_step_asm(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
+}
+
 // Core propagator: Cowell formulation with J2 perturbation, velocity Verlet
 class FlightDynamics {
 public:

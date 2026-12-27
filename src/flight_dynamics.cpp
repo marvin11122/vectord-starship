@@ -26,26 +26,7 @@ void FlightDynamics::propagate(double dt, double total_time_s) {
     double t = 0.0;
     while (t < total_time_s) {
         double step = (dt < total_time_s - t) ? dt : total_time_s - t;
-
-        // Velocity Verlet
-        double ax0, ay0, az0;
-        accel(ax0, ay0, az0);
-
-        state_.vx += ax0 * step * 0.5;
-        state_.vy += ay0 * step * 0.5;
-        state_.vz += az0 * step * 0.5;
-
-        state_.x += state_.vx * step;
-        state_.y += state_.vy * step;
-        state_.z += state_.vz * step;
-
-        double ax1, ay1, az1;
-        accel(ax1, ay1, az1);
-
-        state_.vx += ax1 * step * 0.5;
-        state_.vy += ay1 * step * 0.5;
-        state_.vz += az1 * step * 0.5;
-
+        propagate_step_asm(&state_, step, mu_, J2_EARTH, RE_EARTH);
         t += step;
     }
 }

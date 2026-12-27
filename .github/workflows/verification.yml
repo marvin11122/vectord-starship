@@ -1,0 +1,20 @@
+name: verification
+on:
+  pull_request:
+    branches: [spacexai-solve-plus]
+  push:
+    branches: [hardening/conjunction-scheduler-validation]
+
+jobs:
+  cpu-and-assembly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler and NASM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make nasm
+      - name: Run CPU, NASM compatibility, and RK4 convergence tests
+        run: |
+          make clean
+          make test

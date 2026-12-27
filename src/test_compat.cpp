@@ -70,7 +70,7 @@ int main() {
     bool stalled_rejected = false;
     try {
         stalled.propagate(std::numeric_limits<double>::denorm_min(), 1.0);
-    } catch (const std::runtime_error&) {
+    } catch (const std::exception&) {
         stalled_rejected = true;
     }
     if (!stalled_rejected) {

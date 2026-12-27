@@ -34,6 +34,19 @@ extern "C" {
         if (!std::isfinite(state->x) || !std::isfinite(state->y) || !std::isfinite(state->z) ||
             !std::isfinite(state->vx) || !std::isfinite(state->vy) || !std::isfinite(state->vz) ||
             !std::isfinite(state->mass)) return false;
+        // Exact origin singularity: reject instead of silently no-op propagating.
+        const double r2 = state->x*state->x + state->y*state->y + state->z*state->z;
+        if (!std::isfinite(r2) || r2 == 0.0) return false;
+        // Underflow guards: r3 = r2*sqrt(r2) feeds -mu/r3; r5 = r2*r3 feeds the J2 term.
+        // If either underflows to zero/denormal the kernel divides by zero -> inf/NaN state.
+        const double r = std::sqrt(r2);
+        const double r3 = r2 * r;
+        const double r5 = r2 * r3;
+        if (!std::isnormal(r3) || !std::isnormal(r5)) return false;
+        // Overflow guards: -mu/r3 and 1.5*j2*mu*re^2/r5 must stay finite.
+        const double j2_num = 1.5 * j2 * mu * re * re;
+        if (r3 < mu / std::numeric_limits<double>::max() ||
+            r5 < j2_num / std::numeric_limits<double>::max()) return false;
         propagate_step_asm_internal(state, dt, mu, j2, re);
         return true;
     }

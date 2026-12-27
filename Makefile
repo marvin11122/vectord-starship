@@ -41,12 +41,16 @@ build/test_canary: src/test_canary.cpp src/flight_dynamics.cpp build/test_kernel
 	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_canary.cpp build/test_kernel.o -o $@
 test-canary: build/test_canary
 	./build/test_canary
+build/test_orbit_cases: src/test_orbit_cases.cpp src/flight_dynamics.cpp build/test_kernel.o
+	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_orbit_cases.cpp build/test_kernel.o -o $@
+test-orbit-cases: build/test_orbit_cases
+	./build/test_orbit_cases
 build/test_debris: src/test_debris.cu src/debris_conjunction.cu
 	@mkdir -p build
 	$(NVCC) -std=c++14 -O2 -arch=sm_61 src/test_debris.cu src/debris_conjunction.cu -o $@
 test-debris: build/test_debris
 	./build/test_debris
-test: test-supply test-compat test-orbit-reference test-safe-kernel test-canary
+test: test-supply test-compat test-orbit-reference test-safe-kernel test-canary test-orbit-cases
 clean:
 	rm -rf build $(TARGET)
 .PHONY: all clean test test-supply test-compat test-orbit-reference test-debris

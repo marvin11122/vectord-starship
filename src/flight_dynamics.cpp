@@ -22,14 +22,15 @@ extern "C" {
     void propagate_step_asm_internal(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
 
     __attribute__((visibility("default")))
-    void propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re) {
-        if (!state || reinterpret_cast<uintptr_t>(state) % 64U != 0U) return;
+    bool propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re) {
+        if (!state || reinterpret_cast<uintptr_t>(state) % 64U != 0U) return false;
         if (!std::isfinite(dt) || dt <= 0.0 || !std::isfinite(mu) || mu <= 0.0 ||
-            !std::isfinite(j2) || !std::isfinite(re) || re <= 0.0) return;
+            !std::isfinite(j2) || !std::isfinite(re) || re <= 0.0) return false;
         if (!std::isfinite(state->x) || !std::isfinite(state->y) || !std::isfinite(state->z) ||
             !std::isfinite(state->vx) || !std::isfinite(state->vy) || !std::isfinite(state->vz) ||
-            !std::isfinite(state->mass)) return;
+            !std::isfinite(state->mass)) return false;
         propagate_step_asm_internal(state, dt, mu, j2, re);
+        return true;
     }
 }
 
@@ -66,9 +67,13 @@ void FlightDynamics::propagate(double dt, double total_time_s) {
     while (t < total_time_s) {
         const double step = (dt < total_time_s - t) ? dt : total_time_s - t;
         if (!(step > 0.0) || !std::isfinite(step))
-            throw std::runtime_error("propagate: non-progressing integration step");
-        propagate_step_safe(&state_, step, mu_, J2_EARTH, RE_EARTH);
-        t += step;
+            throw std::runtime_error("propagate: invalid integration step");
+        const double next_t = t + step;
+        if (!(next_t > t) || !std::isfinite(next_t))
+            throw std::runtime_error("propagate: integration step cannot advance time");
+        if (!propagate_step_safe(&state_, step, mu_, J2_EARTH, RE_EARTH))
+            throw std::runtime_error("propagate: state or step rejected by safe kernel");
+        t = next_t;
     }
 }
 

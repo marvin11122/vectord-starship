@@ -16,9 +16,9 @@ section .rodata align=16
     const_5_0:   dq 5.0
 
 section .text
-    global propagate_step_asm
+    global propagate_step_asm_internal
 
-propagate_step_asm:
+propagate_step_asm_internal:
     ; Load position vector (x, y, z) from StateVector pointer (rdi)
     movsd   xmm4, [rdi + 0]     ; xmm4 = x
     movsd   xmm5, [rdi + 8]     ; xmm5 = y

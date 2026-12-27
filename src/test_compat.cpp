@@ -50,7 +50,7 @@ int main() {
     StateVector s_cpp = s_asm;
     
     for (int i = 0; i < 1000; ++i) {
-        propagate_step_asm(&s_asm, 0.1, MU_EARTH, J2_EARTH, RE_EARTH);
+        propagate_step_safe(&s_asm, 0.1, MU_EARTH, J2_EARTH, RE_EARTH);
         cpp_verlet(s_cpp, 0.1, MU_EARTH, J2_EARTH, RE_EARTH);
     }
     

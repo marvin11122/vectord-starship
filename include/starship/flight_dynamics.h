@@ -36,7 +36,8 @@ struct CatchReport {
 };
 
 extern "C" {
-    void propagate_step_asm(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
+    __attribute__((visibility("default")))
+    void propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
 }
 
 // Core propagator: Cowell formulation with J2 perturbation, velocity Verlet

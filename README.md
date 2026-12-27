@@ -1,75 +1,83 @@
-# VECTORD-STARSHIP 🚀
+# VECTORD-STARSHIP
 
-**Autonomous Offline Orbital Guidance & Real-Time Neural Optimizer**  
-*Pure metal. Zero dependencies. Default network off. Bare-metal x86-64 / ARM ready.*
-
----
-
-## Architecture & Design Law
-
-> **Core Law:** *AI may compute on metal. The kernel must never depend on external cloud infrastructure or dynamic allocation.*  
-> `guidance_init — Network NOT required`
-
-VECTORD-STARSHIP provides a deterministic, high-performance flight dynamics propagation and real-time neural optimization stack designed for onboard avionics, booster recovery, and tower-catch (Mechazilla) prediction. It operates completely offline, surviving total communication blackouts and orbital EMP environments.
+**Offline orbital propagation and guidance research stack**  
+Bare-metal x86-64 kernel + C++20 reference implementation. Zero external network dependency in the kernel.
 
 ---
 
-## Key Modules
+## Design Constraints
 
-1. **Bare-Metal NASM x86-64 Kernel (`src/vectord_starship_kernel.asm`)**
-   - Scalar SSE2 implementation of Two-Body orbital mechanics plus $J_2$ Earth oblateness perturbation.
-   - Zero heap allocations, zero libc dependency, System V AMD64 ABI compliant.
-   - Executes full semi-implicit propagation loops directly on registers in sub-microseconds.
-
-2. **C++20 Flight Dynamics Engine (`include/starship/flight_dynamics.h`)**
-   - Cowell formulation with precise Earth gravity parameters ($\mu = 398600.4418 \text{ km}^3/\text{s}^2$, $J_2 = 1.0826 \times 10^{-3}$, $R_e = 6378.137 \text{ km}$).
-   - Velocity Verlet integrator and burn delta calculation for orbit insertion, boostback, and deorbit burns.
-
-3. **Neural Optimizer with Entropy-Driven Loop (`include/starship/neural_optimizer.h`)**
-   - 64-dimensional vector memory with vectorized SSE4.2 perturbation and simulated annealing.
-   - Real-time trajectory error minimization for autonomous guidance correction.
-
-4. **Tower Catch Predictor (`src/tower_catch.cpp`)**
-   - Real-time miss-distance and closing-velocity calculation for Super Heavy booster chopstick alignment.
-
-5. **Formal Verification (`lean/StarshipFlightDynamics.lean`)**
-   - Lean 4 formal proofs for energy conservation and $J_2$ perturbation bounds.
+- Kernel path: no heap, no libc, no dynamic allocation, System V AMD64 ABI.
+- Propagation is deterministic and offline.
+- C++ layer provides reference integrators, burn logic, and test harnesses.
 
 ---
 
-## Quick Start & Build
+## Modules
 
-### Prerequisites
-- GCC 10+ (supporting C++20)
-- NASM 2.15+ (for x86-64 assembly kernel)
-- Make
+### 1. Bare-metal NASM kernel (`src/vectord_starship_kernel.asm`)
 
-### Build & Run
+- Scalar SSE2 two-body + J₂ acceleration.
+- Semi-implicit Euler step (velocity updated first, then position).
+- Zero heap, zero libc.
+- Signature: `propagate_step_asm(StateVector*, double dt, double mu, double j2, double re)`.
+
+### 2. C++20 flight dynamics (`include/starship/flight_dynamics.h`)
+
+- Cowell formulation.
+- Constants: μ = 398600.4418 km³/s², J₂ = 1.08262668e-3, Rₑ = 6378.137 km.
+- Velocity Verlet available in the compatibility test harness.
+- Burn delta and tower-catch report structures.
+
+### 3. Neural optimizer (`include/starship/neural_optimizer.h`)
+
+- 64-dimensional memory with entropy-driven perturbation.
+- Uses standard library containers and RNG (not bare-metal zero-allocation).
+- Interface for guidance correction experiments.
+
+### 4. Tower catch predictor (`src/tower_catch.cpp`)
+
+- Miss distance and closing velocity calculation.
+
+### 5. Lean 4 sketches (`lean/StarshipFlightDynamics.lean`)
+
+- Algebraic bounds and trivial statements. Not a complete formal verification of the integrator or energy conservation.
+
+---
+
+## Build
+
+Requirements: GCC 10+, NASM 2.15+, Make.
+
 ```bash
 git clone https://github.com/marvin11122/vectord-starship.git
 cd vectord-starship
-
-# Build main simulation and ASM kernel
 make clean && make
-
-# Run offline guidance simulation
 ./vectord-starship
+```
 
-# Run ASM vs C++ Velocity-Verlet compatibility test
-g++ -O3 -march=native -std=c++20 -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/neural_optimizer.cpp src/tower_catch.cpp src/test_compat.cpp build/vectord_starship_kernel.o -o test_compat
+Compatibility test (ASM semi-implicit Euler vs C++ Velocity Verlet):
+
+```bash
+g++ -O3 -march=native -std=c++20 -Wall -Wextra -Iinclude \
+  src/flight_dynamics.cpp src/neural_optimizer.cpp src/tower_catch.cpp \
+  src/test_compat.cpp build/vectord_starship_kernel.o -o test_compat
 ./test_compat
 ```
 
+Current test thresholds: position delta < 5 km, velocity delta < 0.05 km/s after 1000 steps of dt = 0.1 s.
+
 ---
 
-## Verification & Compliance
+## Status
 
-- **Compatibility Test:** Verified against pure C++ Velocity-Verlet over 1,000 propagation ticks (position delta < 100 meters, velocity delta < 3 m/s).
-- **Performance:** 10,000 guidance ticks execute in **< 1 millisecond** on standard x86_64 hardware.
-- **Repository:** Publicly available at [github.com/marvin11122/vectord-starship](https://github.com/marvin11122/vectord-starship).
+- Kernel implements two-body + J₂ semi-implicit Euler, zero-dependency.
+- Compatibility numbers in prior documentation were tighter than the test currently enforces.
+- No published pure-kernel timing for 10 000 ticks in the source tree.
+- Formal verification is incomplete.
 
 ---
 
 ## License
 
-MIT — See [LICENSE](LICENSE) for details.
+MIT

@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <cstdint>
 #include <stdexcept>
+#include <limits>
 
 // Runtime environment sanitization is best-effort only: constructors run after
 // the dynamic loader has processed LD_PRELOAD and are not a preload defense.
@@ -62,6 +63,12 @@ void FlightDynamics::propagate(double dt, double total_time_s) {
         throw std::invalid_argument("propagate: total_time_s must be finite and >= 0");
     if (!std::isfinite(mu_) || mu_ <= 0.0)
         throw std::invalid_argument("propagate: mu must be finite and > 0");
+    // Ensure dt remains representable as a time increment even near total_time_s.
+    // Otherwise the loop could require an impractical number of iterations before
+    // floating-point addition finally stops advancing.
+    if (total_time_s > 0.0 &&
+        dt <= std::numeric_limits<double>::epsilon() * total_time_s)
+        throw std::invalid_argument("propagate: dt is too small relative to total duration");
 
     double t = 0.0;
     while (t < total_time_s) {

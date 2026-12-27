@@ -88,6 +88,18 @@ int main() {
               "rejected non-finite state remains unchanged");
     }
 
+    // A finite but enormous step can overflow the position update. The safe
+    // wrapper must reject the candidate and preserve the caller's original state.
+    {
+        unsigned char before[sizeof(StateVector)];
+        std::memcpy(before, &state, sizeof(state));
+        check(!propagate_step_safe(&state, std::numeric_limits<double>::max(),
+                                   mu, j2, re),
+              "overflowing finite dt rejected");
+        check(matches_snapshot(state, before),
+              "overflow rejection leaves original state unchanged");
+    }
+
     // Rejected calls must leave valid state bytes untouched.
     {
         unsigned char before[sizeof(StateVector)];

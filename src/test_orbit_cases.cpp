@@ -27,7 +27,7 @@ static Vec6 rk4_step(const Vec6& s,double h,double mu,double j2,double re) {
     return out;
 }
 static Vec6 integrate_rk4(Vec6 s,double h,unsigned steps,double mu,double j2,double re) {
-    for(unsigned i=0;i<steps;++i) s=rk4_step(s,h,mu,j2,re); return s;
+    for (unsigned i = 0; i < steps; ++i) {\n        s = rk4_step(s, h, mu, j2, re);\n    }\n    return s;
 }
 static StateVector integrate_asm(StateVector s,double h,unsigned steps) {
     for(unsigned i=0;i<steps;++i) {
@@ -90,7 +90,7 @@ int main() {
         for (unsigned k=0;k<10000;++k) {
             if (!propagate_step_safe(&s,h,mu,j2,re)) { std::fprintf(stderr,"LONGDUR FAIL reject\n"); ++fails; break; }
             double e=energy(s);
-            if (e<emin) emin=e; if (e>emax) emax=e;
+            if (e < emin) emin = e;\n            if (e > emax) emax = e;
         }
         const double drift = (emax-emin)/std::fabs(e0);
         std::printf("LONGDUR equatorial: E0=%.6g drift_rel=%.3g over 10000 steps h=1s\n", e0, drift);
@@ -104,7 +104,7 @@ int main() {
         for (unsigned k=0;k<5000;++k) {
             if (!propagate_step_safe(&s,0.5,mu,j2,re)) break;
             double l=angmom_z(s);
-            if (l<lmin) lmin=l; if (l>lmax) lmax=l;
+            if (l < lmin) lmin = l;\n            if (l > lmax) lmax = l;
         }
         const double rel=(lmax-lmin)/std::fabs(l0);
         std::printf("ANGMOM inclined: rel_osc=%.3g over 5000 steps\n", rel);

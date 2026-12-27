@@ -47,7 +47,16 @@ extern "C" {
         const double j2_num = 1.5 * j2 * mu * re * re;
         if (r3 < mu / std::numeric_limits<double>::max() ||
             r5 < j2_num / std::numeric_limits<double>::max()) return false;
-        propagate_step_asm_internal(state, dt, mu, j2, re);
+        // Run the assembly kernel on an aligned candidate. If arithmetic
+        // overflows, reject atomically instead of exposing a partially updated
+        // state containing infinities or NaNs.
+        VectorD::Starship::StateVector candidate = *state;
+        propagate_step_asm_internal(&candidate, dt, mu, j2, re);
+        if (!std::isfinite(candidate.x) || !std::isfinite(candidate.y) ||
+            !std::isfinite(candidate.z) || !std::isfinite(candidate.vx) ||
+            !std::isfinite(candidate.vy) || !std::isfinite(candidate.vz) ||
+            !std::isfinite(candidate.mass)) return false;
+        *state = candidate;
         return true;
     }
 }

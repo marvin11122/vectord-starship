@@ -44,8 +44,6 @@ int main() {
         unsigned char* const bytes = storage + 8;
         std::memcpy(bytes, &state, sizeof(state));
         StateVector* const misaligned = reinterpret_cast<StateVector*>(bytes);
-        const unsigned char before[sizeof(StateVector)] = {};
-        (void)before;
         unsigned char snapshot[sizeof(StateVector)];
         std::memcpy(snapshot, bytes, sizeof(snapshot));
         check(!propagate_step_safe(misaligned, 0.1, mu, j2, re),
@@ -80,8 +78,8 @@ int main() {
     // Every state field is independently checked for non-finite values.
     for (unsigned field = 0; field < 7; ++field) {
         StateVector bad = state;
-        double* const values = &bad.x;
-        values[field] = (field % 2U == 0U) ? nan : inf;
+        double* const values[] = {&bad.x, &bad.y, &bad.z, &bad.vx, &bad.vy, &bad.vz, &bad.mass};
+        *values[field] = (field % 2U == 0U) ? nan : inf;
         const StateVector before = bad;
         check(!propagate_step_safe(&bad, 0.1, mu, j2, re),
               "non-finite state component rejected");

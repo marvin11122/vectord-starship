@@ -8,53 +8,37 @@ SRC_CPP = src/flight_dynamics.cpp src/neural_optimizer.cpp src/tower_catch.cpp s
 SRC_ASM = src/vectord_starship_kernel.asm
 OBJ = build/flight_dynamics.o build/neural_optimizer.o build/tower_catch.o build/main.o build/vectord_starship_kernel.o
 TARGET = vectord-starship
-
 all: $(TARGET)
-
 build/%.o: src/%.cpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
-
 build/vectord_starship_kernel.o: src/vectord_starship_kernel.asm
 	@mkdir -p build
 	$(NASM) $(ASMFLAGS) $< -o $@
-
 $(TARGET): $(OBJ)
-	$(CXX) $(CXXFLAGS) $(OBJ) -o $(TARGET)
-
+	$(CXX) $(CXXFLAGS) $(OBJ) -o $@
 build/test_supply: src/test_supply.cpp src/supply_chain_sched.cpp
 	@mkdir -p build
 	$(CXX) -std=c++20 -O2 -Wall -Wextra -Werror src/test_supply.cpp -o $@
-
 test-supply: build/test_supply
 	./build/test_supply
-
-build/test_compat: src/test_compat.cpp src/flight_dynamics.cpp src/vectord_starship_kernel.asm
+build/test_kernel.o: src/vectord_starship_kernel.asm
 	@mkdir -p build
-	$(NASM) $(ASMFLAGS) src/vectord_starship_kernel.asm -o build/test_kernel.o
+	$(NASM) $(ASMFLAGS) $< -o $@
+build/test_compat: src/test_compat.cpp src/flight_dynamics.cpp build/test_kernel.o
 	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_compat.cpp build/test_kernel.o -o $@
-
 test-compat: build/test_compat
 	./build/test_compat
-
-build/test_orbit_reference: src/test_orbit_reference.cpp src/flight_dynamics.cpp src/vectord_starship_kernel.asm
-	@mkdir -p build
-	$(NASM) $(ASMFLAGS) src/vectord_starship_kernel.asm -o build/test_kernel.o
+build/test_orbit_reference: src/test_orbit_reference.cpp src/flight_dynamics.cpp build/test_kernel.o
 	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_orbit_reference.cpp build/test_kernel.o -o $@
-
 test-orbit-reference: build/test_orbit_reference
 	./build/test_orbit_reference
-
 build/test_debris: src/test_debris.cu src/debris_conjunction.cu
 	@mkdir -p build
 	$(NVCC) -std=c++14 -O2 -arch=sm_61 src/test_debris.cu src/debris_conjunction.cu -o $@
-
 test-debris: build/test_debris
 	./build/test_debris
-
 test: test-supply test-compat test-orbit-reference
-
 clean:
 	rm -rf build $(TARGET)
-
 .PHONY: all clean test test-supply test-compat test-orbit-reference test-debris

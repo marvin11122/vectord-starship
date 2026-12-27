@@ -19,8 +19,8 @@ static void check(bool condition, const char* label) {
     }
 }
 
-static bool states_equal(const StateVector& a, const StateVector& b) {
-    return std::memcmp(&a, &b, sizeof(StateVector)) == 0;
+static bool matches_snapshot(const StateVector& state, const unsigned char* snapshot) {
+    return std::memcmp(&state, snapshot, sizeof(StateVector)) == 0;
 }
 
 int main() {
@@ -80,25 +80,28 @@ int main() {
         StateVector bad = state;
         double* const values[] = {&bad.x, &bad.y, &bad.z, &bad.vx, &bad.vy, &bad.vz, &bad.mass};
         *values[field] = (field % 2U == 0U) ? nan : inf;
-        const StateVector before = bad;
+        unsigned char before[sizeof(StateVector)];
+        std::memcpy(before, &bad, sizeof(bad));
         check(!propagate_step_safe(&bad, 0.1, mu, j2, re),
               "non-finite state component rejected");
-        check(states_equal(bad, before),
+        check(matches_snapshot(bad, before),
               "rejected non-finite state remains unchanged");
     }
 
     // Rejected calls must leave valid state bytes untouched.
     {
-        const StateVector before = state;
+        unsigned char before[sizeof(StateVector)];
+        std::memcpy(before, &state, sizeof(state));
         check(!propagate_step_safe(&state, 0.0, mu, j2, re),
               "invalid dt rejected for no-mutation test");
-        check(states_equal(state, before), "invalid dt does not mutate state");
+        check(matches_snapshot(state, before), "invalid dt does not mutate state");
     }
     {
-        const StateVector before = state;
+        unsigned char before[sizeof(StateVector)];
+        std::memcpy(before, &state, sizeof(state));
         check(!propagate_step_safe(&state, denorm, mu, j2, re),
               "denormal dt rejected for no-mutation test");
-        check(states_equal(state, before), "denormal dt does not mutate state");
+        check(matches_snapshot(state, before), "denormal dt does not mutate state");
     }
 
     // propagate() uses dt <= epsilon * duration as its conservative

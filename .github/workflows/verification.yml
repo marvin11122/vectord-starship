@@ -1,0 +1,38 @@
+name: verification
+
+on:
+  pull_request:
+    branches: [spacexai-solve-plus]
+  push:
+    branches: [hardening/conjunction-scheduler-validation]
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-and-assembly:
+    name: CPU and NASM verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install compiler and NASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y g++ make nasm
+
+      - name: Record toolchain
+        run: |
+          set -euxo pipefail
+          g++ --version
+          make --version
+          nasm -v
+
+      - name: Build and run complete CPU/assembly test suite
+        run: |
+          set -euxo pipefail
+          make clean
+          make test

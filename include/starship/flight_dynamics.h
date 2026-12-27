@@ -9,11 +9,8 @@
 
 namespace VectorD::Starship {
 
-// Earth gravitational parameter km^3/s^2
-constexpr double MU_EARTH = 398600.4418;
-// Earth equatorial radius km
-constexpr double RE_EARTH = 6378.137;
-// Earth J2 perturbation coefficient
+constexpr double MU_EARTH = 398600.4418;       // km^3/s^2
+constexpr double RE_EARTH = 6378.137;           // km
 constexpr double J2_EARTH = 1.08262668e-3;
 
 struct alignas(64) StateVector {
@@ -37,10 +34,11 @@ struct CatchReport {
 
 extern "C" {
     __attribute__((visibility("default")))
-    void propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
+    // Returns false without modifying state when any argument/state is invalid.
+    bool propagate_step_safe(VectorD::Starship::StateVector* state, double dt, double mu, double j2, double re);
 }
 
-// Core propagator: Cowell formulation with J2 perturbation, velocity Verlet
+// The current assembly-backed step is semi-implicit (symplectic) Euler, not Velocity Verlet.
 class FlightDynamics {
 public:
     FlightDynamics(const StateVector& initial, double mu = MU_EARTH);

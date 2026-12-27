@@ -29,6 +29,14 @@ build/test_supply: src/test_supply.cpp src/supply_chain_sched.cpp
 test-supply: build/test_supply
 	./build/test_supply
 
+build/test_compat: src/test_compat.cpp src/flight_dynamics.cpp src/vectord_starship_kernel.asm
+	@mkdir -p build
+	$(NASM) $(ASMFLAGS) src/vectord_starship_kernel.asm -o build/test_kernel.o
+	$(CXX) -std=c++20 -O2 -ffp-contract=off -Wall -Wextra -Iinclude src/flight_dynamics.cpp src/test_compat.cpp build/test_kernel.o -o $@
+
+test-compat: build/test_compat
+	./build/test_compat
+
 build/test_debris: src/test_debris.cu src/debris_conjunction.cu
 	@mkdir -p build
 	$(NVCC) -std=c++14 -O2 -arch=sm_61 src/test_debris.cu src/debris_conjunction.cu -o $@
@@ -36,9 +44,9 @@ build/test_debris: src/test_debris.cu src/debris_conjunction.cu
 test-debris: build/test_debris
 	./build/test_debris
 
-test: test-supply
+test: test-supply test-compat
 
 clean:
 	rm -rf build $(TARGET)
 
-.PHONY: all clean test test-supply test-debris
+.PHONY: all clean test test-supply test-compat test-debris

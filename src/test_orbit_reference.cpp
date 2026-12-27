@@ -24,7 +24,7 @@ static Vec6 rk4_step(const Vec6& s,double h) {
     return out;
 }
 static Vec6 integrate_rk4(Vec6 s,double h,unsigned steps) {
-    for(unsigned i=0;i<steps;++i) s=rk4_step(s,h); return s;
+    for (unsigned i = 0; i < steps; ++i) {\n        s = rk4_step(s, h);\n    }\n    return s;
 }
 static StateVector integrate_asm(StateVector s,double h,unsigned steps) {
     for(unsigned i=0;i<steps;++i) {

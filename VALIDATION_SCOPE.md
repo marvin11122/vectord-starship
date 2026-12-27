@@ -1,48 +1,33 @@
-# Validation scope: conjunction screening and production scheduling
+# Validation scope
 
-This branch hardens two experimental components. It does not certify the complete
-VECTORD STARSHIP flight stack.
+This branch hardens selected components; it does not certify the complete VECTORD STARSHIP flight stack.
+
+## NASM orbital propagation
+
+The NASM step is scalar SSE2 semi-implicit Euler with a J2 perturbation. The previous compatibility test compared it with Velocity Verlet, an invalid apples-to-oranges comparison. The assembly J2 correction also had the opposite sign from the C++ equations. This branch corrects that sign and compares all six state variables against an independently written scalar C++ implementation of the same one-step method.
+
+The orbit-reference test adds a separate RK4 integrator with a 1 ms reference step. It checks that halving the NASM integration step from 0.2 s to 0.1 s approximately halves position and velocity error over 60 s, as expected for a first-order global method. This is a convergence check, not a proof of long-term orbital accuracy or a high-fidelity ephemeris.
+
+make test-compat checks NASM/C++ one-step-method agreement. make test-orbit-reference checks convergence against the independent RK4 reference. make test runs these and the scheduler tests.
+
+The propagation wrapper rejects non-finite state values and invalid parameters. FlightDynamics::propagate rejects non-positive/non-finite step sizes and invalid total durations instead of risking a non-terminating loop.
 
 ## CUDA debris screening
 
-`conjunction_screen_kernel` computes, for each satellite position, the minimum
-Euclidean distance to the supplied debris positions at one instant:
+The CUDA kernel computes, for each satellite position, the minimum Euclidean distance to supplied debris positions at one instant. All coordinates must use the same Cartesian frame and distance unit. This is a snapshot broad-phase primitive. It does not propagate orbits, compute time of closest approach (TCA), estimate collision probability, use covariance/uncertainty, or account for object size. Its work is O(N_sat*N_debris), with one thread scanning the debris catalog serially.
 
-\[
-d_i = \min_j \|s_i-d_j\|_2.
-\]
-
-All coordinates must be expressed in the same Cartesian frame and distance unit.
-The kernel is a snapshot broad-phase primitive. It does **not** propagate orbits,
-compute time of closest approach (TCA), estimate collision probability, use
-covariance/uncertainty, or account for object size. Its work is
-\(O(N_{sat}N_{debris})\), with one thread scanning the debris catalog serially.
-
-The CUDA test compares every satellite output with an independent CPU double-
-precision reference and fails on a tolerance violation. The test is built for
-Pascal `sm_61` by `make test-debris`. A successful compile/run on a machine with
-a compatible NVIDIA toolchain and GPU is still required before claiming hardware
-validation.
+make test-debris compares every GPU result against an independent CPU double-precision reference with explicit tolerances. It targets Pascal sm_61. GPU hardware validation still requires running that target on a compatible NVIDIA machine.
 
 ## Production scheduler
 
-`schedule_production` is a deterministic greedy list-scheduling heuristic for
-a DAG of tasks on identical machines. It validates IDs, dependency references,
-duplicate/self dependencies, finite nonnegative durations, machine count, and
-cycles. The fixture test asserts its expected makespan of 28 and checks precedence
-constraints and invalid-input cases.
+schedule_production is a deterministic greedy list-scheduling heuristic for a DAG of tasks on identical machines. It validates IDs, dependency references, duplicate/self dependencies, finite nonnegative durations, machine count, and cycles. The fixture test asserts makespan 28, precedence constraints, and seven invalid-input cases.
 
-The algorithm is **not** an exact optimizer and does not guarantee globally
-minimum makespan. The fixture's value 28 is a regression expectation for this
-heuristic, not a proof of optimality.
+It is not an exact optimizer and does not guarantee globally minimum makespan. The fixture's value 28 is a regression expectation for this heuristic, not a proof of optimality.
 
-## Reproduction
+## Explicitly not yet verified
 
-- `make test-supply`: compile and run the scheduler regression tests.
-- `make test-debris`: compile and run the CUDA-vs-CPU screening test with
-  `nvcc` targeting `sm_61`.
-- `make test`: currently runs the CPU scheduler test only.
-
-No result from these focused tests should be generalized to NASM/C++ orbital
-propagation equivalence, physical conjunction prediction, Lean formal
-verification, or end-to-end flight safety.
+- GPU execution on a GTX 1070 / CUDA sm_61.
+- Time-dependent conjunction/TCA or collision probability.
+- Global optimality of the production schedule.
+- Lean formal proofs. The current Lean file contains tautological/evaluation checks and must not be described as a proof of physical correctness.
+- End-to-end flight safety or real launch/recovery guidance.
